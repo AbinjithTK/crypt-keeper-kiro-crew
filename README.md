@@ -56,6 +56,29 @@ Each criterion shows as a headstone with its score, passes, facts, gaps and the 
 
 It never commits, pushes, or edits anything else in your repo.
 
+## Kiroween 2026: Best Kiro Crew App
+
+How this repo meets each rule for the bonus prize:
+
+| Rule | Where it is met |
+|---|---|
+| A Kiro Crew app | `app.json` manifest installed with `kirocrew app install`: a dashboard page, a backend the gateway runs, a custom agent, a skill and a cron |
+| Its own public GitHub repo | This repo, public, Apache-2.0 detected in About |
+| Same GitHub account as the main entry | AbinjithTK, same as [pomodeck-launcher-kiroween](https://github.com/AbinjithTK/pomodeck-launcher-kiroween) |
+| Newly created during the Submission Period | First commit `e081ab7` on 2026-12-05 01:22 IST (2026-12-04 11:52 PT), before the 2:00 PM PT close |
+| Features and functionality described | This README and the Devpost Kiro Crew App field |
+| Used for real | It checked the main entry and wrote its [KIRO_PROOF.md](https://github.com/AbinjithTK/pomodeck-launcher-kiroween/blob/main/docs/kiro/KIRO_PROOF.md), its demo kit and its tribunal score |
+
+## How it is built
+
+- **Manifest** (`app.json`, schema 2): page at `/apps/crypt-keeper`, `backend.entryPoint` with `port: auto` and a `/health` check, permissions scoped to `/api/apps/crypt-keeper/*`, `storage` and `cron`, declared dependencies `git` and `python`.
+- **Backend** (`backend/`): Python standard library only. The gateway starts it on a loopback port and proxies signed requests to it. Every git call runs with no shell and a 20 s timeout. State is one JSON file written atomically.
+- **Page** (`ui/src/App.tsx`): React, built with Vite as one ES module. It uses the Kiro Crew app SDK: `useAppApi` for scoped calls, `useChatLauncher` to open a chat with the Keeper agent, `useNotify`, and the SDK's Card, Btn, Badge, StatCard and EmptyState so it follows the dashboard theme.
+- **Agent** (`agents/crypt-keeper.json`): reads the owner's own Kiro Crew history with `list_sessions` and `search_chat_history`, and the event's rules and criteria with the Devpost MCP.
+- **Skill** (`skills/crypt-keeper/SKILL.md`): the exact steps for rites, sessions, proof, demo kit and tribunal, so the agent's output is checkable.
+- **Guards in code, not prompts**: secrets are masked before they leave `rites.py`; a demo kit or verdict is validated before it is stored; a verdict without 3 passes, evidence and a gap is refused.
+- **Tests**: 18 unit tests (`python -m unittest discover tests`).
+
 ## Parts
 
 ```
