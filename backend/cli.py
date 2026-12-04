@@ -63,14 +63,14 @@ def main(argv: list[str]) -> int:
         repo = str(rites.resolve_repo(a.repo))
         g = store.grave(data, repo)
         if a.cmd == "sessions":
-            raw = json.loads(Path(a.file).read_text(encoding="utf-8"))
+            raw = json.loads(Path(a.file).read_text(encoding="utf-8-sig"))
             g["sessions"] = clean_sessions(raw)
             store.save(data)
             print(json.dumps({"recorded": len(g["sessions"])}))
             return 0
         if a.cmd == "demo":
             if a.save:
-                g["demo"] = demo.clean_kit(json.loads(Path(a.save).read_text(encoding="utf-8")))
+                g["demo"] = demo.clean_kit(json.loads(Path(a.save).read_text(encoding="utf-8-sig")))
                 store.save(data)
             kit = get_kit(g, a.style, a.draft)
             if a.write:
