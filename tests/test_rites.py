@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
 import demo  # noqa: E402
+import judge  # noqa: E402
 import rites  # noqa: E402
 from server import clean_sessions, route_of  # noqa: E402
 
@@ -119,6 +120,47 @@ class DemoKit(unittest.TestCase):
         self.assertEqual([s["start"] for s in kit["scenes"]], [0, 5])
         self.assertEqual(kit["total_seconds"], 65)
         self.assertEqual(kit["voiceover_plain"], "Hi")
+
+
+class Tribunal(unittest.TestCase):
+    CRIT = {"hackathon": "T", "scale": 10, "criteria": [
+        {"name": "Potential Impact", "description": "real problem for a real audience"},
+        {"name": "Presentation", "description": "Does the video demonstrate it"}]}
+
+    def test_criteria_groups_and_even_weights(self):
+        c = judge.clean_criteria(self.CRIT)
+        self.assertEqual([x["group"] for x in c["criteria"]], ["impact", "presentation"])
+        self.assertEqual([x["weight"] for x in c["criteria"]], [0.5, 0.5])
+
+    def _score(self, name, passes, ev=("README"), gaps=("no video")):
+        return {"criterion": name, "passes": passes, "evidence": [ev] if ev else [], "gaps": [gaps] if gaps else []}
+
+    def test_verdict_uses_median_and_weights(self):
+        c = judge.clean_criteria(self.CRIT)
+        v = judge.clean_verdict({"scores": [self._score("Potential Impact", [6, 8, 10]),
+                                            self._score("Presentation", [2, 2, 3])]}, c)
+        self.assertEqual([r["score"] for r in v["rows"]], [8, 2])
+        self.assertEqual(v["overall"], 50.0)
+
+    def test_verdict_refuses_unbacked_scores(self):
+        c = judge.clean_criteria(self.CRIT)
+        bad = [
+            [self._score("Potential Impact", [8, 8])],                          # two passes
+            [self._score("Potential Impact", [8, 8, 11])],                      # off scale
+            [self._score("Potential Impact", [8, 8, 8], ev=None)],              # no evidence
+            [self._score("Potential Impact", [8, 8, 8], gaps=None)],            # no gap
+        ]
+        for scores in bad:
+            scores.append(self._score("Presentation", [5, 5, 5]))
+            with self.assertRaises(ValueError):
+                judge.clean_verdict({"scores": scores}, c)
+        with self.assertRaises(ValueError):
+            judge.clean_verdict({"scores": [self._score("Presentation", [5, 5, 5])]}, c)  # criterion missing
+
+    def test_missing_video_is_a_failed_fact(self):
+        repo = make_repo({"README.md": "# X\n\nInstall it.\n"})
+        ev = judge.evidence(repo, rites.build_ledger(str(repo)), None, None)
+        self.assertFalse(ev["presentation"][0]["ok"])
 
 
 class Server(unittest.TestCase):

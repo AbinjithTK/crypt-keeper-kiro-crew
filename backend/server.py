@@ -28,6 +28,7 @@ from urllib.parse import parse_qs, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import demo  # noqa: E402
+import judge  # noqa: E402
 import rites  # noqa: E402
 import store  # noqa: E402
 
@@ -93,6 +94,12 @@ def write_kit(repo: str, kit: dict) -> list[str]:
     for name, text in files.items():
         (d / name).write_text(text, encoding="utf-8")
     return [str(d / n) for n in files]
+
+
+def tribunal_state(g: dict) -> dict:
+    root = rites.resolve_repo(g["repo"])
+    ev = judge.evidence(root, rites.build_ledger(g["repo"]), g.get("last"), g.get("demo"))
+    return {"criteria": g.get("criteria"), "evidence": ev, "verdict": g.get("verdict")}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -177,6 +184,30 @@ class Handler(BaseHTTPRequestHandler):
             b = self._body()
             g = data["graves"][b.get("repo", "")]
             return {"written": write_kit(g["repo"], get_kit(g, b.get("style", "angle"), False))}
+        if method == "GET" and path == "/tribunal":
+            g = data["graves"][q.get("repo", "")]
+            return tribunal_state(g)
+        if method == "POST" and path == "/tribunal/criteria":
+            b = self._body()
+            g = data["graves"][b.get("repo", "")]
+            try:
+                g["criteria"] = judge.clean_criteria(b.get("criteria"))
+            except ValueError as e:
+                raise rites.RiteError(str(e)) from e
+            g.pop("verdict", None)
+            store.save(data)
+            return tribunal_state(g)
+        if method == "POST" and path == "/tribunal/verdict":
+            b = self._body()
+            g = data["graves"][b.get("repo", "")]
+            if not g.get("criteria"):
+                raise rites.RiteError("Load the criteria first")
+            try:
+                g["verdict"] = judge.clean_verdict(b.get("verdict"), g["criteria"])
+            except ValueError as e:
+                raise rites.RiteError(str(e)) from e
+            store.save(data)
+            return tribunal_state(g)
         if path == "/epitaph" and method in ("GET", "POST"):
             repo = q.get("repo", "") if method == "GET" else self._body().get("repo", "")
             g = data["graves"][repo]

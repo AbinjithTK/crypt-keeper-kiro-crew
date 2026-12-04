@@ -149,6 +149,98 @@ function DemoKit({ repo, busy, run }: {
   )
 }
 
+interface Fact { ok: boolean; text: string; source: string }
+interface Criterion { name: string; description: string; weight: number; group: string }
+interface Row { criterion: string; group: string; weight: number; passes: number[]; score: number; spread: number; evidence: string[]; gaps: string[]; fix_first: string }
+interface Tribunal {
+  criteria: { hackathon: string; scale: number; stages: string; judges: string; source: string; criteria: Criterion[] } | null
+  evidence: Record<string, Fact[]>
+  verdict: { scale: number; rows: Row[]; overall: number; stage_one: string; summary: string; judged_at: string } | null
+}
+
+function TribunalCard({ repo }: { repo: string }) {
+  const api = useAppApi()
+  const { openChat } = useChatLauncher()
+  const [t, setT] = useState<Tribunal | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const load = useCallback(() => {
+    api.get<Tribunal>(`${BASE}/tribunal${q(repo)}`).then(x => { setT(x); setErr(null) }).catch(e => setErr(errText(e)))
+  }, [api, repo])
+  useEffect(() => { load() }, [load])
+
+  const summon = () => openChat({
+    agent: 'crypt-keeper',
+    message: `Hold the tribunal for ${repo}. Ask me which hackathon if you cannot tell, fetch its judging criteria, ` +
+      'rules and judges with the Devpost MCP, then score it in three blind passes without bias and store the verdict.',
+  })
+
+  const v = t?.verdict
+  const rowFor = (name: string) => v?.rows.find(r => r.criterion === name)
+  return (
+    <Card>
+      <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+        <CardTitle>The tribunal</CardTitle>
+        <div className="flex gap-2"><Btn onClick={load}>Refresh</Btn><Btn primary onClick={summon}>Summon the judges</Btn></div>
+      </div>
+      <p className="text-sm text-muted mb-3">
+        Scores the repo against the event's own criteria, fetched from Devpost word for word. Facts come first from the
+        repo; the Keeper then scores in three blind passes and keeps the middle one. Every score must cite evidence and name a gap.
+      </p>
+      {err && <p className="text-sm text-danger">{err}</p>}
+      {!t ? <p className="text-sm text-muted">Reading the evidence...</p> : !t.criteria ? (
+        <p className="text-sm text-muted">No criteria yet. Press Summon the judges.</p>
+      ) : (
+        <>
+          <div className="text-xs text-muted mb-3 space-y-1">
+            <div><span className="text-text">{t.criteria.hackathon}</span> · scale 0 to {t.criteria.scale} · {t.criteria.source}</div>
+            {t.criteria.judges && <div>Judges: {t.criteria.judges}</div>}
+            {t.criteria.stages && <div>Stages: {t.criteria.stages}</div>}
+          </div>
+          {v && (
+            <div className="flex items-baseline gap-3 mb-3 flex-wrap">
+              <div className="text-3xl font-semibold text-text">{v.overall}<span className="text-base text-muted"> / 100</span></div>
+              {v.stage_one && <Badge variant={/^pass/i.test(v.stage_one) ? 'ok' : 'err'}>Stage one: {v.stage_one}</Badge>}
+            </div>
+          )}
+          {v?.summary && <p className="text-sm text-text mb-3">{v.summary}</p>}
+          <div className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
+            {t.criteria.criteria.map(c => {
+              const r = rowFor(c.name)
+              const facts = t.evidence[c.group] ?? []
+              return (
+                <div key={c.name} className="rounded-t-[36px] rounded-b-lg border border-border px-4 pt-5 pb-3">
+                  <div className="flex justify-between items-baseline gap-2">
+                    <div className="font-medium text-text">{c.name}</div>
+                    <div className="text-xs text-muted">{Math.round(c.weight * 100)}%</div>
+                  </div>
+                  {r ? (
+                    <div className="my-2">
+                      <span className="text-2xl font-semibold text-text">{r.score}</span>
+                      <span className="text-muted"> / {v!.scale}</span>
+                      <span className="text-xs text-muted ml-2">passes {r.passes.join(', ')}{r.spread > 2 ? ' · judges disagree' : ''}</span>
+                    </div>
+                  ) : <div className="my-2 text-sm text-muted">Not scored yet</div>}
+                  <ul className="text-xs space-y-0.5 mb-2">
+                    {facts.map((f, i) => (
+                      <li key={i} className={f.ok ? 'text-text' : 'text-muted'}>{f.ok ? '✓' : '✗'} {f.text}</li>
+                    ))}
+                  </ul>
+                  {r && (
+                    <div className="text-xs space-y-1">
+                      {r.gaps.map((g, i) => <div key={i} className="text-muted">Gap: {g}</div>)}
+                      {r.fix_first && <div className="text-text">Fix first: {r.fix_first}</div>}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </>
+      )}
+    </Card>
+  )
+}
+
 interface Ledger {
   name: string; total_commits: number
   inventory: { specs: Spec[]; steering: { name: string; title: string }[]; hooks: { name: string }[]; agents: { name: string }[]; skills: { name: string }[] }
@@ -449,6 +541,8 @@ export default function CryptKeeper() {
               />
               <div className="mt-2"><Btn busy={busy === 'sessions'} onClick={saveSessions}>Save sessions</Btn></div>
             </Card>
+
+            <TribunalCard repo={grave.repo} />
 
             <DemoKit repo={grave.repo} busy={busy} run={run} />
 

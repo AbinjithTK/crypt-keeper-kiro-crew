@@ -44,6 +44,14 @@ And "show how you used Kiro" is hard, because the Kiro Crew chats that built the
 
 The page makes a draft at once. Write with the Keeper opens a chat where the agent rewrites it to sound like you and saves it. Save to docs/demo writes `DEMO_KIT.md`, `voiceover.txt`, `voiceover-plain.txt`, `thumbnail-prompt.txt` and `scenes.json`.
 
+**The tribunal.** Scores the repo against the hackathon's own judging criteria. The agent fetches the criteria, rules, stages and what is known about the judges through the Devpost MCP, word for word. To keep bias out:
+- facts come first, gathered by plain code from the repo (files, counts, rites, video link), the same every run
+- the agent scores as a stranger who sees only the public repo, README, video and Devpost text, with no credit for effort or for features that are not shown
+- three blind passes in different criterion orders; the stored score is the median, and a spread over 2 is flagged
+- a score is refused unless it cites evidence and names a gap with the one fix worth most
+
+Each criterion shows as a headstone with its score, passes, facts, gaps and the fix to make first.
+
 **Night watch.** A daily cron runs the rites on every repo in the crypt and speaks up only when something got worse.
 
 It never commits, pushes, or edits anything else in your repo.

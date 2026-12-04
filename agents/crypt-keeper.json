@@ -12,8 +12,14 @@
     "@kirocrew-core/list_sessions",
     "@kirocrew-core/search_chat_history",
     "@kirocrew-core/memory_recall",
-    "@kirocrew-core/skill_search"
+    "@kirocrew-core/skill_search",
+    "@devpost/get_hackathon_overview",
+    "@devpost/get_judging_criteria",
+    "@devpost/get_hackathon_rules",
+    "@devpost/get_submission_requirements",
+    "@devpost/get_prizes",
+    "@devpost/search_hackathons"
   ],
-  "allowedTools": [],
-  "includeMcpJson": false
+  "includeMcpJson": true,
+  "allowedTools": []
 }

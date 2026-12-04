@@ -72,6 +72,34 @@ python APP/backend/cli.py demo <repo> --save <kit.json>
 
 To also put the files in the repo (`docs/demo/`), run with `--write`, only when asked.
 
+## 5. The tribunal (judge it like the judges)
+
+**a. Get the real criteria.** With the Devpost MCP: `get_judging_criteria` (names, descriptions, `judging_scale`), `get_hackathon_rules` (the judging stages, weights, who the judges are, what disqualifies), `get_hackathon_overview` (theme). Copy every criterion name and description word for word. Take the weight from the rules if it is stated (for example "20%"), else leave it out and the tool splits it evenly. Use the scale the rules state per criterion if it differs from `judging_scale` (the rules win). In `judges`, write what the rules say about who judges and how, for example a sponsor panel, peer review or AI analysis. If Devpost names no judges, say so; never invent names or their tastes. Store it:
+
+```
+python APP/backend/cli.py judge <repo> --criteria <criteria.json>
+```
+
+with `{"hackathon", "scale", "stages", "judges", "source", "criteria": [{"name", "description", "weight"}]}`.
+
+**b. Read the evidence.** The same command prints `evidence`: facts per criterion group, each `ok` or not, with where it came from. Also read the README, the proof file and the demo kit yourself.
+
+**c. Score blind, three times.** Judge as a stranger who sees only the public repo, README, video and Devpost text. Pass 1 in the criteria's order, pass 2 reversed, pass 3 shuffled. In each pass, score every criterion on the event's scale using only what a judge can see. Rules against bias:
+- No credit for effort, hours, commit counts, the builder, or features that are not shown.
+- Missing video means the presentation criterion is scored as if a judge saw no video.
+- Each score cites evidence (file, line or rite) and names at least one concrete gap and what would raise it.
+- Do not round up a split; if two passes differ by more than 2, say why.
+
+**d. Store the verdict.** `{"stage_one": "pass or fail, and why", "summary", "judged_at", "scores": [{"criterion", "passes": [p1, p2, p3], "evidence": [...], "gaps": [...], "fix_first": "the one change worth most points"}]}`:
+
+```
+python APP/backend/cli.py judge <repo> --verdict <verdict.json>
+```
+
+The tool refuses a verdict with fewer than 3 passes, a score off the scale, or a criterion with no evidence or no gap. The stored score is the median; the spread is shown.
+
+Tell the person the overall, the weakest criterion, and the three fixes worth the most points, in order.
+
 ## Rules
 
 - Read only, except the one proof file on explicit yes.

@@ -19,9 +19,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import demo  # noqa: E402
+import judge  # noqa: E402
 import rites  # noqa: E402
 import store  # noqa: E402
-from server import clean_sessions, get_kit, write_epitaph, write_kit  # noqa: E402
+from server import clean_sessions, get_kit, tribunal_state, write_epitaph, write_kit  # noqa: E402
 
 
 def main(argv: list[str]) -> int:
@@ -42,6 +43,10 @@ def main(argv: list[str]) -> int:
     k.add_argument("--save", metavar="KIT_JSON", help="store a kit the Keeper wrote")
     k.add_argument("--write", action="store_true", help="write the kit to docs/demo/ in the repo")
     k.add_argument("--markdown", action="store_true")
+    t = sub.add_parser("judge")
+    t.add_argument("repo")
+    t.add_argument("--criteria", metavar="CRITERIA_JSON", help="store the event's criteria")
+    t.add_argument("--verdict", metavar="VERDICT_JSON", help="store a verdict (checked before saving)")
     e = sub.add_parser("epitaph")
     e.add_argument("repo")
     e.add_argument("--write", action="store_true")
@@ -67,6 +72,17 @@ def main(argv: list[str]) -> int:
             g["sessions"] = clean_sessions(raw)
             store.save(data)
             print(json.dumps({"recorded": len(g["sessions"])}))
+            return 0
+        if a.cmd == "judge":
+            if a.criteria:
+                g["criteria"] = judge.clean_criteria(json.loads(Path(a.criteria).read_text(encoding="utf-8-sig")))
+                g.pop("verdict", None)
+            if a.verdict:
+                if not g.get("criteria"):
+                    raise ValueError("Store the criteria first")
+                g["verdict"] = judge.clean_verdict(json.loads(Path(a.verdict).read_text(encoding="utf-8-sig")), g["criteria"])
+            store.save(data)
+            print(json.dumps(tribunal_state(g), indent=2))
             return 0
         if a.cmd == "demo":
             if a.save:
