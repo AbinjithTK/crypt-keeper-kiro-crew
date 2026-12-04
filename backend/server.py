@@ -54,7 +54,7 @@ def clean_sessions(raw) -> list[dict]:
         title = str(s.get("title", "")).strip()[:140]
         if not title:
             continue
-        out.append({"title": title, "date": str(s.get("date", "")).strip()[:20],
+        out.append({"title": title, "date": str(s.get("date", "")).strip()[:32],
                     "note": str(s.get("note", "")).strip()[:200]})
     return out
 

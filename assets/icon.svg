@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="54%" r="50%">
+      <stop offset="0" stop-color="#05EC8C" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#05EC8C" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232A36"/>
+      <stop offset="1" stop-color="#141922"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#040507"/>
+  <circle cx="256" cy="282" r="210" fill="url(#glow)"/>
+  <!-- headstone -->
+  <path d="M136 430 V214 C136 140 190 92 256 92 C322 92 376 140 376 214 V430 Z"
+        fill="url(#stone)" stroke="#2E3746" stroke-width="8"/>
+  <!-- crack -->
+  <path d="M318 132 L300 172 L322 196 L304 232" fill="none" stroke="#0C1017" stroke-width="7"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- ghost keyhole -->
+  <path d="M256 186 C220 186 198 212 198 246 V330 L214 316 L230 330 L246 316 L256 326 L266 316 L282 330 L298 316 L314 330 V246 C314 212 292 186 256 186 Z"
+        fill="#05EC8C"/>
+  <circle cx="236" cy="250" r="10" fill="#040507"/>
+  <circle cx="276" cy="250" r="10" fill="#040507"/>
+  <!-- ground -->
+  <rect x="96" y="424" width="320" height="20" rx="10" fill="#0C1017"/>
+  <ellipse cx="256" cy="434" rx="150" ry="10" fill="#05EC8C" opacity="0.18"/>
+</svg>

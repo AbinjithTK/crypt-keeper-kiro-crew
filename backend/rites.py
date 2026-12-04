@@ -275,7 +275,7 @@ def run_rites(raw_path: str, since: str | None = None, until: str | None = None)
     verdict = "risen" if counts["fail"] else ("restless" if counts["warn"] else "at rest")
     return {
         "repo": str(repo),
-        "name": repo.name,
+        "name": display_name(repo),
         "checked_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "since": since,
         "until": until,
@@ -355,12 +355,22 @@ def commits_by_day(commits: list[dict]) -> list[dict]:
     return [{"day": d, "commits": n} for d, n in sorted(days.items())]
 
 
+def display_name(repo: Path) -> str:
+    """The name people know the repo by: the origin remote's name, else the folder."""
+    code, url = git(repo, "remote", "get-url", "origin")
+    url = url.strip().rstrip("/")
+    if code == 0 and url:
+        name = re.split(r"[/:]", url)[-1]
+        return name[:-4] if name.endswith(".git") else name
+    return repo.name
+
+
 def build_ledger(raw_path: str) -> dict:
     repo = resolve_repo(raw_path)
     commits = commit_log(repo)
     return {
         "repo": str(repo),
-        "name": repo.name,
+        "name": display_name(repo),
         "inventory": kiro_inventory(repo),
         "kiro_commits": kiro_history(repo),
         "days": commits_by_day(commits),
