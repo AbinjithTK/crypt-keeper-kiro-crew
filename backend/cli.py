@@ -1,0 +1,73 @@
+"""Command line door to the crypt, for the Crypt Keeper agent and for people.
+
+  python cli.py rite <repo> [--since ISO] [--until ISO]   check a repo and record it
+  python cli.py ledger <repo>                             print the Kiro evidence as JSON
+  python cli.py sessions <repo> <file.json>               record the Kiro Crew sessions list
+  python cli.py epitaph <repo> [--write]                  print, or write, docs/kiro/KIRO_PROOF.md
+
+Output is JSON (or markdown for epitaph) on stdout. Exit code 2 means a rite failed.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import rites  # noqa: E402
+import store  # noqa: E402
+from server import clean_sessions, write_epitaph  # noqa: E402
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="crypt-keeper")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("rite")
+    r.add_argument("repo")
+    r.add_argument("--since")
+    r.add_argument("--until")
+    sub.add_parser("ledger").add_argument("repo")
+    s = sub.add_parser("sessions")
+    s.add_argument("repo")
+    s.add_argument("file")
+    e = sub.add_parser("epitaph")
+    e.add_argument("repo")
+    e.add_argument("--write", action="store_true")
+    a = ap.parse_args(argv)
+
+    try:
+        data = store.load()
+        if a.cmd == "rite":
+            known = data["graves"].get(str(rites.resolve_repo(a.repo)), {})
+            report = rites.run_rites(a.repo, a.since or known.get("since"), a.until or known.get("until"))
+            g = store.grave(data, report["repo"])
+            g.update({"since": report["since"], "until": report["until"], "last": report})
+            store.save(data)
+            print(json.dumps(report, indent=2))
+            return 2 if report["counts"]["fail"] else 0
+        if a.cmd == "ledger":
+            print(json.dumps(rites.build_ledger(a.repo), indent=2))
+            return 0
+        repo = str(rites.resolve_repo(a.repo))
+        g = store.grave(data, repo)
+        if a.cmd == "sessions":
+            raw = json.loads(Path(a.file).read_text(encoding="utf-8"))
+            g["sessions"] = clean_sessions(raw)
+            store.save(data)
+            print(json.dumps({"recorded": len(g["sessions"])}))
+            return 0
+        text = rites.epitaph_markdown(g.get("last"), rites.build_ledger(repo), g.get("sessions", []))
+        if a.write:
+            print(json.dumps({"written": write_epitaph(repo, text)}))
+        else:
+            print(text)
+        return 0
+    except rites.RiteError as err:
+        print(json.dumps({"error": str(err)}), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

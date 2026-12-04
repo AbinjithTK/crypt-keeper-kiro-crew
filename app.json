@@ -1,0 +1,69 @@
+{
+  "name": "crypt-keeper",
+  "version": "1.0.0",
+  "displayName": "Crypt Keeper",
+  "description": "Checks a git repo before you hand it in to a hackathon or ship it public, and writes the proof of how Kiro built it. It scans committed code for keys, confirms the .kiro folder is committed and not ignored, reads the license the way GitHub does, checks every commit against the event window, and shows what judges will see versus your disk. Its agent reads your Kiro Crew session history and turns it into a dated, chat-free list of the sessions that built the project.",
+  "author": "AbinjithTK",
+  "license": "Apache-2.0",
+  "iconPath": "assets/icon.png",
+  "defaultEnabled": false,
+  "highlights": [
+    "Secret scan on what is committed, with every match masked in the report",
+    ".kiro folder check: present, committed, and not in .gitignore",
+    "Every commit checked against the event window, with the outliers listed",
+    "Shows uncommitted and unpushed work, so you know what judges will see",
+    "Reads specs, steering and hooks into a Kiro evidence ledger",
+    "An agent that lists your Kiro Crew sessions as proof, titles and dates only",
+    "Writes docs/kiro/KIRO_PROOF.md only when you press Write"
+  ],
+  "platform": {
+    "os": ["macos", "linux", "windows"]
+  },
+  "agents": [
+    "agents/crypt-keeper.json"
+  ],
+  "skills": [
+    "skills/crypt-keeper"
+  ],
+  "tags": ["hackathon", "submission", "secrets", "kiro", "proof", "git"],
+  "backend": {
+    "entryPoint": "backend/server.py",
+    "port": "auto",
+    "healthCheck": "/health"
+  },
+  "ui": {
+    "entry": "dist/index.mjs",
+    "pages": [
+      {
+        "route": "/apps/crypt-keeper",
+        "label": "Crypt Keeper",
+        "icon": "Ghost"
+      }
+    ]
+  },
+  "crons": [
+    {
+      "name": "crypt-keeper-night-watch",
+      "every": 86400,
+      "message": "Night watch: for every repo in the crypt, run `python <app dir>/backend/cli.py rite <repo>` (find the app dir with `kirocrew app info crypt-keeper`). Report only repos whose verdict got worse than at rest, with the failing rite and its fix. If all are at rest, end quietly."
+    }
+  ],
+  "permissions": {
+    "api": [
+      "/api/apps/crypt-keeper",
+      "/api/apps/crypt-keeper/*"
+    ],
+    "storage": true,
+    "cron": true,
+    "network": false
+  },
+  "dependencies": {
+    "commands": ["git", "python"]
+  },
+  "useCases": [
+    "Check a hackathon repo for leaked keys, a missing .kiro folder, a license GitHub cannot read and commits outside the window, then write the Kiro proof file."
+  ],
+  "configuration": [
+    "Needs git and Python 3.10 or later on PATH. Open the page, give a repo folder and the event window, and press Run the rites."
+  ]
+}

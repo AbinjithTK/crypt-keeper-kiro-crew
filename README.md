@@ -1,0 +1,84 @@
+# Crypt Keeper
+
+A Kiro Crew app that checks a repo before you hand it in, and writes the proof of how Kiro built it.
+
+Built for Kiroween 2026 (Best Kiro Crew App). It was made for the PomoDeck Launcher Kiroween entry and works on any git repo.
+
+## The problem
+
+At a hackathon deadline the things that disqualify you are boring and easy to miss:
+
+- a key sitting in a committed file
+- the `.kiro` folder in `.gitignore`, or never committed
+- a license GitHub cannot read
+- commits from before the event window that nobody disclosed
+- work that is on your disk but not on GitHub
+
+And "show how you used Kiro" is hard, because the Kiro Crew chats that built the project live on your machine, not in the repo.
+
+## What it does
+
+**The rites.** Eight checks on one repo, each marked At rest (pass), Restless (look at it) or Risen (fix it):
+
+| Rite | What it checks |
+|---|---|
+| No secrets in the code | Committed files against 7 key patterns, plus files like `local.properties`, `.env`, keystores. Every match is masked. |
+| .kiro folder | Present at the root, committed, not ignored, nothing left uncommitted |
+| Open source license | A LICENSE file whose text GitHub will recognise |
+| Built inside the window | Every commit against the event start and end, outliers listed |
+| Readme with instructions | A README with install or run steps |
+| What judges will see | Uncommitted changes, unpushed commits, missing upstream |
+| Who wrote it | Every commit author |
+| No huge files | Nothing over 50 MB |
+
+**What .kiro says.** Reads specs (with task progress from `tasks.md`), steering, hooks, agents and skills, and draws commits by day.
+
+**Kiro Crew sessions.** The Crypt Keeper agent reads your own session history with `list_sessions` and `search_chat_history` and writes a dated list of the sessions that built the repo. Titles, dates and one short line each. No chat text.
+
+**The proof.** One markdown file, `docs/kiro/KIRO_PROOF.md`, made from the facts above. You preview it first; it is only written when you press Write the proof.
+
+**Night watch.** A daily cron runs the rites on every repo in the crypt and speaks up only when something got worse.
+
+It never commits, pushes, or edits anything else in your repo.
+
+## Parts
+
+```
+app.json                  manifest: page, backend, agent, skill, cron
+backend/rites.py          the checks and the ledger (stdlib only)
+backend/server.py         HTTP backend Kiro Crew runs on a loopback port
+backend/cli.py            the same checks from a terminal, used by the agent
+agents/crypt-keeper.json  the agent
+skills/crypt-keeper/      the procedure the agent follows
+ui/src/App.tsx            the page, built with the Kiro Crew app SDK
+tests/                    unit tests
+```
+
+## Install
+
+Needs Kiro Crew, git, Python 3.10+ and Node 18+.
+
+```
+git clone https://github.com/AbinjithTK/crypt-keeper-kiro-crew
+cd crypt-keeper-kiro-crew/ui && npm install && npm run build && cd ..
+kirocrew app install .
+```
+
+Then open **Apps** in the dashboard, enable Crypt Keeper and trust it when asked (it runs a Python backend). It appears in the sidebar.
+
+From a terminal, without the dashboard:
+
+```
+python backend/cli.py rite <repo> --since 2026-10-30T09:00-07:00 --until 2026-12-04T14:00-08:00
+python backend/cli.py epitaph <repo>
+```
+
+## Tests
+
+```
+python -m unittest discover tests
+```
+
+## License
+
+Apache-2.0
