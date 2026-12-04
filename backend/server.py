@@ -10,6 +10,9 @@ Routes (the gateway forwards /api/apps/crypt-keeper/<route>):
   POST   /sessions {repo, sessions}    the Kiro Crew sessions the owner lists as proof
   GET    /epitaph?repo=...             the proof markdown, preview only
   POST   /epitaph  {repo}              write it to docs/kiro/KIRO_PROOF.md in the repo
+  GET    /demo?repo=&style=&draft=1    demo kit: tagged voice-over, thumbnail prompt, scenes
+  POST   /demo     {repo, kit}         save a kit the Keeper wrote
+  POST   /demo/write {repo, style}     write the kit to docs/demo/ in the repo
 
 Standard library only. Binds 127.0.0.1.
 """
@@ -24,6 +27,7 @@ from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import demo  # noqa: E402
 import rites  # noqa: E402
 import store  # noqa: E402
 
@@ -65,6 +69,30 @@ def write_epitaph(repo: str, text: str) -> str:
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8")
     return str(target)
+
+
+def get_kit(g: dict, style: str, force_draft: bool) -> dict:
+    style = style if style in ("angle", "square", "plain") else "angle"
+    if g.get("demo") and not force_draft:
+        return g["demo"]
+    root = rites.resolve_repo(g["repo"])
+    return demo.draft_kit(root, rites.build_ledger(g["repo"]), style)
+
+
+def write_kit(repo: str, kit: dict) -> list[str]:
+    root = rites.resolve_repo(repo)
+    d = root / "docs" / "demo"
+    d.mkdir(parents=True, exist_ok=True)
+    files = {
+        "DEMO_KIT.md": demo.kit_markdown(kit),
+        "voiceover.txt": kit["voiceover"],
+        "voiceover-plain.txt": kit.get("voiceover_plain", ""),
+        "thumbnail-prompt.txt": kit["thumbnail_prompt"] + "\n\nNegative: " + kit.get("thumbnail_negative", ""),
+        "scenes.json": json.dumps(kit["scenes"], indent=2),
+    }
+    for name, text in files.items():
+        (d / name).write_text(text, encoding="utf-8")
+    return [str(d / n) for n in files]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -133,6 +161,22 @@ class Handler(BaseHTTPRequestHandler):
             g["sessions"] = clean_sessions(b.get("sessions"))
             store.save(data)
             return g
+        if method == "GET" and path == "/demo":
+            g = data["graves"][q.get("repo", "")]
+            return get_kit(g, q.get("style", "angle"), q.get("draft") == "1")
+        if method == "POST" and path == "/demo":
+            b = self._body()
+            g = data["graves"][b.get("repo", "")]
+            try:
+                g["demo"] = demo.clean_kit(b.get("kit"))
+            except ValueError as e:
+                raise rites.RiteError(str(e)) from e
+            store.save(data)
+            return g["demo"]
+        if method == "POST" and path == "/demo/write":
+            b = self._body()
+            g = data["graves"][b.get("repo", "")]
+            return {"written": write_kit(g["repo"], get_kit(g, b.get("style", "angle"), False))}
         if path == "/epitaph" and method in ("GET", "POST"):
             repo = q.get("repo", "") if method == "GET" else self._body().get("repo", "")
             g = data["graves"][repo]

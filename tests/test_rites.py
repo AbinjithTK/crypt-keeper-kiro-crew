@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
+import demo  # noqa: E402
 import rites  # noqa: E402
 from server import clean_sessions, route_of  # noqa: E402
 
@@ -80,6 +81,44 @@ class Rites(unittest.TestCase):
 
     def test_mask_keeps_ends_only(self):
         self.assertEqual(rites.mask("abcd1234wxyz"), "abcd****wxyz")
+
+
+class DemoKit(unittest.TestCase):
+    README = ("# Ghost Notes: haunted edition\n\nA notes app that forgets what you never read. "
+              "Old notes fade like ghosts.\n\n## Features\n\n"
+              "- **Fading notes.** Notes you never open fade a little each week.\n"
+              "- **Seance search.** Search finds faded notes and brings them back.\n")
+
+    def setUp(self):
+        self.repo = make_repo({"README.md": self.README, ".kiro/specs/a/tasks.md": "- [x] a\n"})
+        self.ledger = rites.build_ledger(str(self.repo))
+
+    def test_draft_has_tags_scenes_and_fits_three_minutes(self):
+        kit = demo.draft_kit(self.repo, self.ledger, "angle")
+        self.assertLessEqual(kit["total_seconds"], 180)
+        self.assertIn("<intrigued>", kit["voiceover"])
+        self.assertEqual([s["onscreen_text"] for s in kit["scenes"] if s["kind"] == "feature"],
+                         ["Fading notes", "Seance search"])
+        self.assertTrue(all(s["motion"] for s in kit["scenes"]))
+        self.assertIn("16:9", kit["thumbnail_prompt"])
+
+    def test_styles(self):
+        self.assertIn("[intrigued]", demo.draft_kit(self.repo, self.ledger, "square")["voiceover"])
+        plain = demo.draft_kit(self.repo, self.ledger, "plain")["voiceover"]
+        self.assertNotIn("<", plain)
+
+    def test_scene_slot_is_never_shorter_than_its_read(self):
+        for s in demo.draft_kit(self.repo, self.ledger)["scenes"]:
+            self.assertGreaterEqual(s["seconds"] * demo.WORDS_PER_SECOND + 1, len(s["voiceover"].split()))
+
+    def test_clean_kit_rejects_missing_parts_and_restarts_timing(self):
+        with self.assertRaises(ValueError):
+            demo.clean_kit({"voiceover": "x"})
+        kit = demo.clean_kit({"voiceover": "<warm> Hi", "thumbnail_prompt": "p",
+                              "scenes": [{"seconds": 5}, {"seconds": 999}]})
+        self.assertEqual([s["start"] for s in kit["scenes"]], [0, 5])
+        self.assertEqual(kit["total_seconds"], 65)
+        self.assertEqual(kit["voiceover_plain"], "Hi")
 
 
 class Server(unittest.TestCase):

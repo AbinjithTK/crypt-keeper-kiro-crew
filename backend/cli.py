@@ -4,6 +4,8 @@
   python cli.py ledger <repo>                             print the Kiro evidence as JSON
   python cli.py sessions <repo> <file.json>               record the Kiro Crew sessions list
   python cli.py epitaph <repo> [--write]                  print, or write, docs/kiro/KIRO_PROOF.md
+  python cli.py demo <repo> [--style angle|square|plain] [--draft] [--save kit.json] [--write] [--markdown]
+                                                          demo kit: voice-over, thumbnail prompt, scenes
 
 Output is JSON (or markdown for epitaph) on stdout. Exit code 2 means a rite failed.
 """
@@ -16,9 +18,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import demo  # noqa: E402
 import rites  # noqa: E402
 import store  # noqa: E402
-from server import clean_sessions, write_epitaph  # noqa: E402
+from server import clean_sessions, get_kit, write_epitaph, write_kit  # noqa: E402
 
 
 def main(argv: list[str]) -> int:
@@ -32,6 +35,13 @@ def main(argv: list[str]) -> int:
     s = sub.add_parser("sessions")
     s.add_argument("repo")
     s.add_argument("file")
+    k = sub.add_parser("demo")
+    k.add_argument("repo")
+    k.add_argument("--style", choices=["angle", "square", "plain"], default="angle")
+    k.add_argument("--draft", action="store_true", help="ignore a saved kit and print a fresh draft")
+    k.add_argument("--save", metavar="KIT_JSON", help="store a kit the Keeper wrote")
+    k.add_argument("--write", action="store_true", help="write the kit to docs/demo/ in the repo")
+    k.add_argument("--markdown", action="store_true")
     e = sub.add_parser("epitaph")
     e.add_argument("repo")
     e.add_argument("--write", action="store_true")
@@ -58,13 +68,25 @@ def main(argv: list[str]) -> int:
             store.save(data)
             print(json.dumps({"recorded": len(g["sessions"])}))
             return 0
+        if a.cmd == "demo":
+            if a.save:
+                g["demo"] = demo.clean_kit(json.loads(Path(a.save).read_text(encoding="utf-8")))
+                store.save(data)
+            kit = get_kit(g, a.style, a.draft)
+            if a.write:
+                print(json.dumps({"written": write_kit(repo, kit)}, indent=2))
+            elif a.markdown:
+                print(demo.kit_markdown(kit))
+            else:
+                print(json.dumps(kit, indent=2))
+            return 0
         text = rites.epitaph_markdown(g.get("last"), rites.build_ledger(repo), g.get("sessions", []))
         if a.write:
             print(json.dumps({"written": write_epitaph(repo, text)}))
         else:
             print(text)
         return 0
-    except rites.RiteError as err:
+    except (rites.RiteError, ValueError) as err:
         print(json.dumps({"error": str(err)}), file=sys.stderr)
         return 1
 

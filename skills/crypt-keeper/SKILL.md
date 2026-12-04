@@ -51,6 +51,27 @@ python APP/backend/cli.py epitaph <repo> --write
 
 It writes `docs/kiro/KIRO_PROOF.md` in the repo and nothing else. Do not commit or push it; tell the person the path and that committing is their call.
 
+## 4. The demo kit
+
+```
+python APP/backend/cli.py demo <repo> --draft --style angle
+```
+
+This prints a draft kit as JSON, made from the README and `.kiro`: scenes, a tagged voice-over, a thumbnail prompt. Use it as facts, not as the final words. Rewrite it so it sounds like a person showing their own work:
+
+- **Voice-over.** Under 170 seconds in total at about 2.4 words a second. Hook in the first 7 seconds, the problem in plain words, then the features in the order the person will record them, a short "built with Kiro" scene, and a close with one clear action. Each scene's line starts with one expression tag in the chosen style: `<warm>` for angle, `[warm]` for square, none for plain. Useful tags: `<intrigued>`, `<soft>`, `<whisper>`, `<empathetic>`, `<warm>`, `<smiling>`, `<curious>`, `<delighted>`, `<playful>`, `<calm>`, `<excited>`, `<confident>`, `<pause 0.5s>`, `<laughs softly>`. At most one tag change per sentence. No claims the app does not make in its README.
+- **voiceover_plain.** The same words with no tags, for captions.
+- **Thumbnail.** One focal subject, a real phone showing the strongest screen, empty space for a 2 to 3 word title, the product's own colours, no text in the image, no third party logos. Put the title in `thumbnail_text` and what to avoid in `thumbnail_negative`.
+- **Scenes.** For each: `kind`, `seconds`, `expression`, `voiceover`, `visual` (what is filmed), `motion` (the motion graphics: what moves, how, with timing and easing), `onscreen_text` (2 to 5 words), `transition`. The seconds must add up to the voice-over.
+
+Show the kit to the person. When they say yes, save it as JSON in your scratch folder and store it:
+
+```
+python APP/backend/cli.py demo <repo> --save <kit.json>
+```
+
+To also put the files in the repo (`docs/demo/`), run with `--write`, only when asked.
+
 ## Rules
 
 - Read only, except the one proof file on explicit yes.

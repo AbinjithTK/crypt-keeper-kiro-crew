@@ -37,6 +37,13 @@ And "show how you used Kiro" is hard, because the Kiro Crew chats that built the
 
 **The proof.** One markdown file, `docs/kiro/KIRO_PROOF.md`, made from the facts above. You preview it first; it is only written when you press Write the proof.
 
+**The demo kit.** Everything to record the demo video, from the repo's own README and `.kiro`:
+- a voice-over with one expression tag per line (`<warm>`, `[warm]` or none, your choice) ready for a voice model, plus a tag-free copy for captions
+- a thumbnail prompt, what to leave out, and the title text
+- a motion graphics scene list with timing, what is filmed, what moves and how, on-screen words and the transition out, kept under 3 minutes
+
+The page makes a draft at once. Write with the Keeper opens a chat where the agent rewrites it to sound like you and saves it. Save to docs/demo writes `DEMO_KIT.md`, `voiceover.txt`, `voiceover-plain.txt`, `thumbnail-prompt.txt` and `scenes.json`.
+
 **Night watch.** A daily cron runs the rites on every repo in the crypt and speaks up only when something got worse.
 
 It never commits, pushes, or edits anything else in your repo.
@@ -47,6 +54,7 @@ It never commits, pushes, or edits anything else in your repo.
 app.json                  manifest: page, backend, agent, skill, cron
 backend/rites.py          the checks and the ledger (stdlib only)
 backend/server.py         HTTP backend Kiro Crew runs on a loopback port
+backend/demo.py           the demo kit: tagged voice-over, thumbnail prompt, scenes
 backend/cli.py            the same checks from a terminal, used by the agent
 agents/crypt-keeper.json  the agent
 skills/crypt-keeper/      the procedure the agent follows
@@ -71,6 +79,7 @@ From a terminal, without the dashboard:
 ```
 python backend/cli.py rite <repo> --since 2026-10-30T09:00-07:00 --until 2026-12-04T14:00-08:00
 python backend/cli.py epitaph <repo>
+python backend/cli.py demo <repo> --style angle --markdown
 ```
 
 ## Tests

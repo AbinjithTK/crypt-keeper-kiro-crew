@@ -11,6 +11,144 @@ interface Report {
 interface Session { title: string; date: string; note: string }
 interface Grave { repo: string; since: string | null; until: string | null; last: Report | null; sessions: Session[] }
 interface Spec { name: string; docs: string[]; tasks_done: number; tasks_total: number }
+interface Scene {
+  kind: string; seconds: number; start: number; expression: string; voiceover: string
+  visual: string; onscreen_text: string; motion: string; transition: string
+}
+interface Kit {
+  source: string; product: string; total_seconds: number; scenes: Scene[]
+  voiceover: string; voiceover_plain: string; voice_direction: string
+  thumbnail_prompt: string; thumbnail_negative: string; thumbnail_text: string
+}
+type KitTab = 'voice' | 'thumb' | 'scenes'
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+
+function CopyBtn({ text, label = 'Copy' }: { text: string; label?: string }) {
+  const [done, setDone] = useState(false)
+  return (
+    <Btn onClick={() => { void navigator.clipboard.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500) }) }}>
+      {done ? 'Copied' : label}
+    </Btn>
+  )
+}
+
+function DemoKit({ repo, busy, run }: {
+  repo: string; busy: string | null
+  run: <T>(label: string, fn: () => Promise<T>) => Promise<T | undefined>
+}) {
+  const api = useAppApi()
+  const notify = useNotify()
+  const { openChat } = useChatLauncher()
+  const [kit, setKit] = useState<Kit | null>(null)
+  const [style, setStyle] = useState<'angle' | 'square' | 'plain'>('angle')
+  const [tab, setTab] = useState<KitTab>('voice')
+
+  const load = (draft: boolean) => run('kit', async () => {
+    setKit(await api.get<Kit>(`${BASE}/demo${q(repo)}&style=${style}${draft ? '&draft=1' : ''}`))
+  })
+  useEffect(() => { setKit(null) }, [repo])
+
+  const write = () => run('kitwrite', async () => {
+    const r = await api.post<{ written: string[] }>(`${BASE}/demo/write`, { repo, style })
+    notify(`Wrote ${r.written.length} files to docs/demo`, { type: 'success' })
+  })
+
+  const askKeeper = () => openChat({
+    agent: 'crypt-keeper',
+    message: `Write the demo kit for ${repo} with ${style} expression tags: a voice-over under 3 minutes, ` +
+      'a thumbnail prompt, and a motion graphics scene list. Start from the draft, make it sound human, ' +
+      'show it to me, then save it.',
+  })
+
+  const tabs: [KitTab, string][] = [['voice', 'Voice-over'], ['thumb', 'Thumbnail'], ['scenes', 'Motion scenes']]
+
+  return (
+    <Card>
+      <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+        <CardTitle>Demo kit</CardTitle>
+        <div className="flex gap-2 flex-wrap items-center">
+          <label className="text-xs text-muted flex items-center gap-1">Tags
+            <select value={style} onChange={e => setStyle(e.target.value as typeof style)}
+              className="rounded-md border border-border bg-bg px-2 py-1 text-sm text-text">
+              <option value="angle">&lt;warm&gt;</option>
+              <option value="square">[warm]</option>
+              <option value="plain">None</option>
+            </select>
+          </label>
+          <Btn busy={busy === 'kit'} onClick={() => load(false)}>{kit ? 'Reload' : 'Make the kit'}</Btn>
+          <Btn onClick={askKeeper}>Write with the Keeper</Btn>
+          <Btn primary busy={busy === 'kitwrite'} disabled={!kit} onClick={write}>Save to docs/demo</Btn>
+        </div>
+      </div>
+      <p className="text-sm text-muted mb-3">
+        A voice-over with expression tags ready for a voice model, a thumbnail prompt, and the scene list for the
+        motion graphics. The draft comes from your README and .kiro. The Keeper rewrites it so it sounds like you.
+      </p>
+      {!kit ? <p className="text-sm text-muted">Press Make the kit.</p> : (
+        <>
+          <div className="flex items-center gap-2 mb-3 flex-wrap">
+            <div role="tablist" className="flex gap-1">
+              {tabs.map(([id, label]) => (
+                <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+                  className={`rounded-md px-3 py-1.5 text-sm ${tab === id ? 'bg-bg-hover text-text font-medium' : 'text-muted hover:text-text'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <Badge variant={kit.total_seconds <= 180 ? 'ok' : 'err'}>{clock(kit.total_seconds)} long</Badge>
+            <Badge variant="muted">{kit.source === 'keeper' ? 'Written by the Keeper' : 'Draft'}</Badge>
+            {kit.source === 'keeper' && <Btn onClick={() => load(true)}>Show the draft</Btn>}
+          </div>
+
+          {tab === 'voice' && (
+            <div className="space-y-2">
+              <p className="text-xs text-muted">{kit.voice_direction}</p>
+              <pre className="max-h-96 overflow-auto rounded-lg border border-border bg-bg p-3 text-sm whitespace-pre-wrap text-text">{kit.voiceover}</pre>
+              <div className="flex gap-2"><CopyBtn text={kit.voiceover} label="Copy with tags" /><CopyBtn text={kit.voiceover_plain} label="Copy as captions" /></div>
+            </div>
+          )}
+
+          {tab === 'thumb' && (
+            <div className="space-y-3 text-sm">
+              <div><div className="font-medium text-text mb-1">Prompt</div>
+                <pre className="rounded-lg border border-border bg-bg p-3 whitespace-pre-wrap text-text">{kit.thumbnail_prompt}</pre></div>
+              <div><div className="font-medium text-text mb-1">Leave out</div><div className="text-muted">{kit.thumbnail_negative}</div></div>
+              <div><div className="font-medium text-text mb-1">Title on top</div><div className="text-text font-semibold tracking-wide">{kit.thumbnail_text}</div></div>
+              <div className="flex gap-2"><CopyBtn text={kit.thumbnail_prompt} label="Copy prompt" /><CopyBtn text={kit.thumbnail_negative} label="Copy leave out" /></div>
+            </div>
+          )}
+
+          {tab === 'scenes' && (
+            <>
+              <div className="flex h-3 rounded overflow-hidden mb-3" aria-label="Timeline">
+                {kit.scenes.map((s, i) => (
+                  <div key={i} title={`${s.onscreen_text} ${s.seconds} s`} style={{ flexGrow: s.seconds }}
+                    className={`${i % 2 ? 'bg-accent' : 'bg-accent/60'} border-r border-bg last:border-r-0`} />
+                ))}
+              </div>
+              <ol className="space-y-3">
+                {kit.scenes.map((s, i) => (
+                  <li key={i} className="rounded-lg border border-border p-3 text-sm">
+                    <div className="flex justify-between gap-2 mb-1">
+                      <span className="font-medium text-text">{i + 1}. {s.onscreen_text}</span>
+                      <span className="text-xs text-muted">{clock(s.start)} · {s.seconds} s · {s.expression}</span>
+                    </div>
+                    <div className="text-text mb-1">{s.voiceover}</div>
+                    <div className="text-muted"><span className="text-text">Visual:</span> {s.visual}</div>
+                    <div className="text-muted"><span className="text-text">Motion:</span> {s.motion}</div>
+                    <div className="text-muted"><span className="text-text">Out:</span> {s.transition}</div>
+                  </li>
+                ))}
+              </ol>
+              <div className="mt-2"><CopyBtn text={JSON.stringify(kit.scenes, null, 2)} label="Copy scenes as JSON" /></div>
+            </>
+          )}
+        </>
+      )}
+    </Card>
+  )
+}
+
 interface Ledger {
   name: string; total_commits: number
   inventory: { specs: Spec[]; steering: { name: string; title: string }[]; hooks: { name: string }[]; agents: { name: string }[]; skills: { name: string }[] }
@@ -311,6 +449,8 @@ export default function CryptKeeper() {
               />
               <div className="mt-2"><Btn busy={busy === 'sessions'} onClick={saveSessions}>Save sessions</Btn></div>
             </Card>
+
+            <DemoKit repo={grave.repo} busy={busy} run={run} />
 
             <Card>
               <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
